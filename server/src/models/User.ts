@@ -3,16 +3,17 @@ import mongoose, { Schema, Document } from "mongoose";
 export type Role = "user" | "guide" | "admin";
 export type GuideStatus = "none" | "pending" | "approved" | "rejected";
 
-export interface IUser extends Document {
+interface IUser extends Document {
   name: string;
   email: string;
   contact: string;
   password: string;
   role: Role;
+  avatar?: string;
   guideApplication: {
     status: GuideStatus;
     experience?: string;
-    languages?: string;
+    languages?: string[];
     about?: string;
     documents?: {
       citizenship?: string;
@@ -27,10 +28,11 @@ const schema = new Schema<IUser>({
   contact: { type: String, required: true },
   password: { type: String, required: true },
   role: { type: String, enum: ["user", "guide", "admin"], default: "user" },
+  avatar: { type: String, default: "" },
   guideApplication: {
     status: { type: String, enum: ["none", "pending", "approved", "rejected"], default: "none" },
     experience: String,
-    languages: String,
+    languages: { type: [String], default: [] },
     about: String,
     documents: {
       citizenship: String,

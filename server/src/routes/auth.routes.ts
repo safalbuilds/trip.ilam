@@ -6,6 +6,8 @@ const router = Router();
 
 router.post("/register", authController.register);
 router.post("/login", authController.login);
-router.post("/refresh-token", protect, authController.refreshToken);
+router.get("/refresh-token", protect, authController.refreshToken);
+router.post("/avatar-url", protect, authController.requestAvatarUploadUrl);
+router.patch("/me", protect, authController.updateProfile);
 
 export default router;

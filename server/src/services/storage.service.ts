@@ -52,6 +52,30 @@ export const createPackageImageUploadUrl = async (
   return { uploadUrl: data.signedUrl, token: data.token, path };
 };
 
+export const createAvatarUploadUrl = async (
+  userId: string,
+  fileType: string,
+) => {
+  if (!IMAGE_MIME_TYPES.includes(fileType))
+    throw new Error("Unsupported file type");
+
+  const ext = MIME_EXT[fileType];
+  const path = `profiles/${userId}/avatar-${randomName()}.${ext}`;
+
+  const { data, error } = await supabase.storage
+    .from(SUPABASE_BUCKET)
+    .createSignedUploadUrl(path);
+
+  if (error) throw new Error(error.message);
+
+  return { uploadUrl: data.signedUrl, token: data.token, path };
+};
+
+export const getPublicUrl = (path: string) => {
+  const { data } = supabase.storage.from(SUPABASE_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+};
+
 export const createDownloadUrl = async (path: string) => {
   const { data, error } = await supabase.storage
     .from(SUPABASE_BUCKET)
@@ -68,6 +92,10 @@ export async function deleteFile(path: string) {
 
 export function pathBelongsToUser(path: string, userId: string) {
   return path.startsWith(`guides/${userId}/documents/`);
+}
+
+export function pathBelongsToProfile(path: string, userId: string) {
+  return path.startsWith(`profiles/${userId}/`);
 }
 
 export function pathBelongsToPackage(path: string, packageId: string) {

@@ -2,6 +2,11 @@ import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { User } from "../models/User.js";
+import {
+  createAvatarUploadUrl,
+  getPublicUrl,
+  pathBelongsToProfile,
+} from "../services/storage.service.js";
 
 const getToken = (user: any): string => {
   return jwt.sign(
@@ -9,7 +14,9 @@ const getToken = (user: any): string => {
       id: user._id,
       name: user.name,
       email: user.email,
+      contact: user.contact,
       role: user.role,
+      avatar: user.avatar ? getPublicUrl(user.avatar) : undefined,
     },
     process.env.JWT_SECRET as string,
     { expiresIn: "7d" },
@@ -95,5 +102,71 @@ export const refreshToken = async (req: Request, res: Response) => {
     return res.status(500).json({
       message: err.message,
     });
+  }
+};
+
+export const requestAvatarUploadUrl = async (req: Request, res: Response) => {
+  try {
+    const fileType = (req.body as { fileType?: string }).fileType;
+
+    if (!fileType) {
+      return res.status(400).json({ message: "fileType is required" });
+    }
+
+    const result = await createAvatarUploadUrl(req.user!.id, fileType);
+
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(400).json({ message: err.message });
+  }
+};
+
+export const updateProfile = async (req: Request, res: Response) => {
+  try {
+    const { name, contact, avatar } = req.body as {
+      name?: string;
+      contact?: string;
+      avatar?: string;
+    };
+
+    const user = await User.findById(req.user!.id);
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (name !== undefined) {
+      const cleanName = name.trim().replace(/\s+/g, " ");
+      if (!cleanName) {
+        return res.status(400).json({ message: "name cannot be empty" });
+      }
+      user.name = cleanName
+        .toLowerCase()
+        .replace(/\b\w/g, (ch: string) => ch.toUpperCase());
+    }
+
+    if (contact !== undefined) {
+      const cleanContact = contact.trim();
+      if (!cleanContact) {
+        return res.status(400).json({ message: "contact cannot be empty" });
+      }
+      user.contact = cleanContact;
+    }
+
+    if (avatar !== undefined) {
+      if (!pathBelongsToProfile(avatar, req.user!.id)) {
+        return res.status(403).json({ message: "Invalid avatar path" });
+      }
+      user.avatar = avatar;
+    }
+
+    await user.save();
+
+    return res.json({
+      token: getToken(user),
+      role: user.role,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ message: err.message });
   }
 };
