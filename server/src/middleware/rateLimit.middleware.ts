@@ -12,8 +12,8 @@ export const apiLimiter = rateLimit({
 });
 
 export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 10, // tighter window for login/register to blunt brute force
+  windowMs: 60 * 1000, // 1 minute — short window so the 15s refresh-token poll (4/min) stays clear of the cap
+  limit: 10, // 10 auth requests per IP per minute — still blunts brute force
   standardHeaders: true,
   legacyHeaders: false,
   handler: tooMany,
