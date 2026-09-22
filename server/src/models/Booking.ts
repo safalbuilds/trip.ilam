@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema, Types } from "mongoose";
 
-type BookingStatus = "pending" | "paid" | "cancelled";
+type BookingStatus = "pending" | "paid" | "failed" | "cancelled";
 export type PaymentMethod = "card" | "esewa" | "khalti";
 
 interface IBooking extends Document {
@@ -11,6 +11,7 @@ interface IBooking extends Document {
   status: BookingStatus;
   method: PaymentMethod;
   transactionRef?: string;
+  transactionUuid?: string;
   paymentOn?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -32,9 +33,15 @@ const schema = new Schema<IBooking>(
     },
     travelerCount: { type: Number, required: true, min: 1, max: 20 },
     amount: { type: Number, required: true },
-    status: { type: String, enum: ["pending", "paid", "cancelled"] },
+    status: {
+      type: String,
+      enum: ["pending", "paid", "failed", "cancelled"],
+      default: "pending",
+    },
     method: { type: String, enum: ["card", "esewa", "khalti"] },
     transactionRef: String,
+    transactionUuid: String,
+    paymentOn: Date,
   },
   { timestamps: true },
 );
