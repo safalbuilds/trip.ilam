@@ -1,127 +1,214 @@
 import { Request, Response } from "express";
 import { User } from "../models/User.js";
+import {
+  createGuideDocumentUploadUrl,
+  createDownloadUrl,
+  getPublicUrl,
+  pathBelongsToUser,
+  DocumentType,
+} from "../services/storage.service.js";
 
-class GuideController {
-  public applyGuide = async (req: Request, res: Response) => {
-    try {
-      const { experience, languages, about } = req.body;
+export const requestUploadUrl = async (req: Request, res: Response) => {
+  try {
+    const { documentType, fileType } = req.body as {
+      documentType: DocumentType;
+      fileType: string;
+    };
 
-      const files = req.files as
-        | { [field: string]: Express.Multer.File[] }
-        | undefined;
+    if (documentType !== "citizenship" && documentType !== "license") {
+      return res.status(400).json({
+        message: "documentType must be citizenship or license",
+      });
+    }
 
-      const citizenshipFile = files?.citizenship?.[0];
-      const licenseFile = files?.license?.[0];
+    const result = await createGuideDocumentUploadUrl(
+      req.user!.id,
+      documentType,
+      fileType,
+    );
 
-      if (!citizenshipFile) {
-        return res.status(400).json({
-          message: "Citizenship document is required",
-        });
-      }
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(400).json({
+      message: err.message,
+    });
+  }
+};
 
-      const userId = req.user!.id;
-      const search = await User.findById(userId)
-      const userName = search?.name
+export const applyGuide = async (req: Request, res: Response) => {
+  try {
+    const { experience, languages, about, documents } = req.body;
+    const userId = req.user!.id;
 
-      const documents = {
-        citizenship: `/uploads/${userName}/documents/${citizenshipFile.filename}`,
-        ...(licenseFile && {
-          license: `/uploads/${userName}/documents/${licenseFile.filename}`,
-        }),
-      };
+    if (!documents?.citizenship) {
+      return res.status(400).json({
+        message: "Citizenship document is required",
+      });
+    }
 
-      const user = await User.findByIdAndUpdate(
-        userId,
-        {
-          guideApplication: {
-            status: "pending",
-            experience,
-            languages,
-            about,
-            documents,
+    if (!pathBelongsToUser(documents.citizenship, userId)) {
+      return res.status(403).json({
+        message: "Invalid citizenship document path",
+      });
+    }
+
+    if (documents.license && !pathBelongsToUser(documents.license, userId)) {
+      return res.status(403).json({
+        message: "Invalid license document path",
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      {
+        guideApplication: {
+          status: "pending",
+          experience,
+          languages,
+          about,
+          documents: {
+            citizenship: documents.citizenship,
+            ...(documents.license && { license: documents.license }),
           },
         },
-        { new: true },
-      );
+      },
+      { new: true },
+    );
 
-      if (!user) {
-        return res.status(404).json({
-          message: "User not found",
-        });
-      }
-
-      return res.json({
-        message: "Application submitted",
-      });
-    } catch (err: any) {
-      return res.status(500).json({
-        message: err.message,
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
       });
     }
-  };
 
-  public listPendingGuides = async (_req: Request, res: Response) => {
-    try {
-      const pending = await User.find({
-        "guideApplication.status": "pending",
-      }).select("name email contact guideApplication");
+    return res.json({
+      message: "Application submitted",
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      message: err.message,
+    });
+  }
+};
 
-      return res.json(pending);
-    } catch (err: any) {
-      return res.status(500).json({
-        message: err.message,
+export const getDocumentUrl = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const type = req.query.type as DocumentType;
+
+    if (type !== "citizenship" && type !== "license") {
+      return res.status(400).json({
+        message: "type must be citizenship or license",
       });
     }
-  };
 
-  public approveGuide = async (req: Request, res: Response) => {
-    try {
-      const user = await User.findById(req.params.id);
+    const user = await User.findById(id);
 
-      if (!user) {
-        return res.status(404).json({
-          message: "User not found",
-        });
-      }
-
-      user.role = "guide";
-      user.guideApplication.status = "approved";
-
-      await user.save();
-
-      return res.json({
-        message: "Guide approved",
-      });
-    } catch (err: any) {
-      return res.status(500).json({
-        message: err.message,
+    if (!user || !user.guideApplication) {
+      return res.status(404).json({
+        message: "Guide application not found",
       });
     }
-  };
 
-  public rejectGuide = async (req: Request, res: Response) => {
-    try {
-      const user = await User.findById(req.params.id);
+    const path = user.guideApplication.documents?.[type];
 
-      if (!user) {
-        return res.status(404).json({
-          message: "User not found",
-        });
-      }
-
-      user.guideApplication.status = "rejected";
-
-      await user.save();
-
-      return res.json({
-        message: "Guide application rejected",
-      });
-    } catch (err: any) {
-      return res.status(500).json({
-        message: err.message,
+    if (!path) {
+      return res.status(404).json({
+        message: "Document not found",
       });
     }
-  };
-}
 
-export default new GuideController();
+    const url = await createDownloadUrl(path);
+
+    return res.json({ url });
+  } catch (err: any) {
+    return res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+
+export const listApprovedGuides = async (_req: Request, res: Response) => {
+  try {
+    const guides = await User.find({ role: "guide" }).select(
+      "name contact avatar guideApplication"
+    );
+
+    return res.json(
+      guides.map((g) => ({
+        _id: g._id,
+        name: g.name,
+        contact: g.contact,
+        avatar: g.avatar ? getPublicUrl(g.avatar) : undefined,
+        guideApplication: g.guideApplication,
+      })),
+    );
+  } catch (err: any) {
+    return res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+
+export const listPendingGuides = async (_req: Request, res: Response) => {
+  try {
+    const pending = await User.find({
+      "guideApplication.status": "pending",
+    }).select("name email contact guideApplication");
+
+    return res.json(pending);
+  } catch (err: any) {
+    return res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+
+export const approveGuide = async (req: Request, res: Response) => {
+  try {
+    const user = await User.findById(req.params.id);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    user.role = "guide";
+    user.guideApplication.status = "approved";
+
+    await user.save();
+
+    return res.json({
+      message: "Guide approved",
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+
+export const rejectGuide = async (req: Request, res: Response) => {
+  try {
+    const user = await User.findById(req.params.id);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    user.guideApplication.status = "rejected";
+
+    await user.save();
+
+    return res.json({
+      message: "Guide application rejected",
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      message: err.message,
+    });
+  }
+};
