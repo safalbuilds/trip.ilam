@@ -1,9 +1,10 @@
-import express from "express"
-import dotenv from "dotenv"
+import app from "./app.js";
+import { connectDB } from "./config/db.js";
 
-dotenv.config()
-const app = express()
+const PORT = process.env.PORT;
 
-app.listen(3000, ()=> {
-    console.log("Server started at http://localhost:3000/")
-})
+connectDB().then(() => {
+  app.listen(PORT, () => {
+    console.log(`Server started at http://localhost:${PORT}/`);
+  });
+});
