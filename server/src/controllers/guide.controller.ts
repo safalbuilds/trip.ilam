@@ -130,17 +130,23 @@ export const getDocumentUrl = async (req: Request, res: Response) => {
 
 export const listApprovedGuides = async (_req: Request, res: Response) => {
   try {
-    const guides = await User.find({ role: "guide" }).select(
-      "name contact avatar guideApplication"
-    );
+    const PUBLIC_GUIDE_FIELDS =
+      "name email contact avatar guideApplication.status guideApplication.experience guideApplication.languages guideApplication.about";
+    const guides = await User.find({ role: "guide" }).select(PUBLIC_GUIDE_FIELDS);
 
     return res.json(
       guides.map((g) => ({
         _id: g._id,
         name: g.name,
+        email: g.email,
         contact: g.contact,
         avatar: g.avatar ? getPublicUrl(g.avatar) : undefined,
-        guideApplication: g.guideApplication,
+        guideApplication: {
+          status: g.guideApplication.status,
+          experience: g.guideApplication.experience,
+          languages: g.guideApplication.languages,
+          about: g.guideApplication.about,
+        },
       })),
     );
   } catch (err: any) {

@@ -23,6 +23,8 @@ const cleanTags = (tags: string[]) => [
   ...new Set(tags.map((t) => t.trim().toLowerCase()).filter(Boolean)),
 ];
 
+const MAX_IMAGES = 6;
+
 const mapPackage = (doc: any) => {
   const guide = doc.guideId as unknown as { name?: string } | null;
   return {
@@ -213,17 +215,62 @@ export const addPackageImage = async (req: Request, res: Response) => {
         message: "Not allowed to manage this package",
       });
     }
+
+    if (pkg.images.length >= MAX_IMAGES) {
+      return res
+        .status(400)
+        .json({ message: `Only ${MAX_IMAGES} photos allowed per package` });
+    }
+
     pkg.images.push(path);
     await pkg.save();
 
     return res.json({
       message: "Image added",
-      images: pkg.images,
+      images: pkg.images.map(getPublicUrl),
     });
   } catch (err: any) {
     return res.status(500).json({
       message: err.message,
     });
+  }
+};
+
+// The client only ever sees public URLs, so the matching storage path is
+// resolved by comparing the mapped URLs rather than trusting the request.
+export const removePackageImage = async (req: Request, res: Response) => {
+  try {
+    const { packageId } = req.params;
+    const url = req.query.url as string | undefined;
+
+    if (!url) return res.status(400).json({ message: "Image url is required" });
+
+    const pkg = await Package.findById(packageId);
+    if (!pkg) return res.status(404).json({ message: "Package not found" });
+
+    const isOwner = pkg.guideId.toString() === req.user!.id;
+    if (!isOwner) {
+      return res.status(403).json({ message: "Not allowed to manage this package" });
+    }
+
+    const index = pkg.images.findIndex((p) => getPublicUrl(p) === url);
+    if (index === -1) return res.status(404).json({ message: "Image not found" });
+
+    const [removed] = pkg.images.splice(index, 1);
+    await pkg.save();
+
+    try {
+      await deleteFile(removed);
+    } catch {
+      // best-effort: drop the DB reference even if storage cleanup fails
+    }
+
+    return res.json({
+      message: "Image removed",
+      images: pkg.images.map(getPublicUrl),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ message: err.message });
   }
 };
 

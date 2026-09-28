@@ -121,6 +121,37 @@ export const requestAvatarUploadUrl = async (req: Request, res: Response) => {
   }
 };
 
+// Lets the client learn the caller's own guide-application status. Lives here
+// rather than in the JWT because status is mutable server state — a token
+// would keep reporting "pending" after an admin rejected the application.
+export const getMe = async (req: Request, res: Response) => {
+  try {
+    const user = await User.findById(req.user!.id).select(
+      "name email contact role avatar guideApplication.status",
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    return res.json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      contact: user.contact,
+      role: user.role,
+      avatar: user.avatar ? getPublicUrl(user.avatar) : undefined,
+      guideApplication: { status: user.guideApplication.status },
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      message: err.message,
+    });
+  }
+};
+
 export const updateProfile = async (req: Request, res: Response) => {
   try {
     const { name, contact, avatar } = req.body as {
