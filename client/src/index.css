@@ -1,1 +1,37 @@
 @import "tailwindcss";
+
+@theme {
+  --color-deep: #020B07;
+  --color-moss: #164D32;
+  --color-pine: #20C878;
+  --color-cream: #F4F1E6;
+  --color-surface: #FFFFFF;
+  --font-sans: Verdana, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-display: Georgia, "Times New Roman", serif;
+}
+
+/* Shared navbar→hero background so the bar blends seamlessly into the page */
+.hero-bg {
+  background: radial-gradient(circle at 80% 0%, var(--color-moss), var(--color-deep) 60%);
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-deep);
+  color: var(--color-cream);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+section[id] {
+  scroll-margin-top: 72px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
