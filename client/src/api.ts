@@ -2,13 +2,10 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import type { Me } from "./types";
 
-const API_BASE_URL = "";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 export { API_BASE_URL };
 
-// Server lives on :3000 in dev (Vite proxies /api and /uploads).
-// API calls live under /api; media uploads are served from /uploads, which is
-// also namespaced lower in the URL (not under /api).
-export const API = axios.create({ baseURL: "/api" });
+export const API = axios.create({ baseURL: `${API_BASE_URL}/api` });
 
 API.interceptors.request.use((config) => {
   const token = Cookies.get("token");

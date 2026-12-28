@@ -5,7 +5,7 @@ import type { Package } from "../types";
 import { PackageCard } from "./PackageCard";
 import { DURATION_FILTERS, FILTER_TAGS } from "../constants";
 
-const PER_PAGE = 9; // 3 rows of 3
+const PER_PAGE = 9;
 
 interface Props {
   onBook: (pkg: Package) => void;
@@ -36,6 +36,9 @@ export const Explore = ({
       try {
         const data = await getPackages();
         if (!cancelled) {
+          if (!Array.isArray(data)) {
+            throw new Error("Unexpected response from server");
+          }
           setPackages(data);
           setError(null);
         }

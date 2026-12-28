@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import cors from "cors";
 import "dotenv/config";
 import authRoutes from "./routes/auth.routes.js";
 import guideRoutes from "./routes/guide.routes.js";
@@ -8,6 +9,13 @@ import paymentRoutes from "./routes/payment.routes.js";
 
 import { apiLimiter, authLimiter } from "./middleware/rateLimit.middleware.js";
 const app = express();
+app.set("trust proxy", 1);
+
+app.use(
+  cors({
+    origin: (process.env.FRONTEND_URL ?? "http://localhost:5173").split(","),
+  })
+);
 
 // stripe needs the raw body to verify webhook signatures, so before app.use(express.json());
 app.use("/api/payments/stripe/webhook", express.raw({ type: "application/json" }));
