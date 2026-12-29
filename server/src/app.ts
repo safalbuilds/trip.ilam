@@ -18,7 +18,14 @@ app.use(
   })
 );
 
-connectDB()
+app.use(async (_req, _res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 // stripe needs the raw body to verify webhook signatures, so before app.use(express.json());
 app.use("/api/payments/stripe/webhook", express.raw({ type: "application/json" }));
