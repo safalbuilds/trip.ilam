@@ -2,7 +2,7 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import type { Me } from "./types";
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 export { API_BASE_URL };
 
 export const API = axios.create({ baseURL: `${API_BASE_URL}/api` });
