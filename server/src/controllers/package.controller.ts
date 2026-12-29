@@ -161,6 +161,8 @@ export const listPackages = async (req: Request, res: Response) => {
       .sort({ createdAt: -1 })
       .lean();
 
+    console.log(docs)
+
     return res.json(docs.map(mapPackage));
   } catch (err) {
     return res
